@@ -246,6 +246,32 @@ function! vimexplorer#Save() abort
   setlocal nomodified
 endfunction
 
+function! vimexplorer#Preview() abort
+  if !has('nvim-0.13')
+    return
+  endif
+  let l:bufnr = bufnr('%')
+  if !has_key(s:state, l:bufnr)
+    return
+  endif
+  let l:name = s:NameUnderCursor()
+  let l:path = ''
+  if l:name !=# ''
+    let l:candidate = s:state[l:bufnr].dir . '/' . l:name
+    if !isdirectory(l:candidate)
+      let l:path = l:candidate
+    endif
+  endif
+  call luaeval("require('vimexplorer.preview').preview(_A[1], _A[2])", [l:path, win_getid()])
+endfunction
+
+function! vimexplorer#PreviewClose() abort
+  if !has('nvim-0.13')
+    return
+  endif
+  call luaeval("require('vimexplorer.preview').close()")
+endfunction
+
 function! vimexplorer#Refresh() abort
   let l:bufnr = bufnr('%')
   if has_key(s:state, l:bufnr)
@@ -611,6 +637,12 @@ function! s:SetupBuffer(dir) abort
   nnoremap <buffer> <silent> gcp    :call vimexplorer#CopyPath()<CR>
   nnoremap <buffer> <silent> p      :call vimexplorer#Paste('p')<CR>
   nnoremap <buffer> <silent> P      :call vimexplorer#Paste('P')<CR>
+
+  augroup VimExplorerPreview
+    autocmd! * <buffer>
+    autocmd CursorMoved,BufEnter <buffer> call vimexplorer#Preview()
+    autocmd BufLeave <buffer> call vimexplorer#PreviewClose()
+  augroup END
 endfunction
 
 function! s:Render(bufnr) abort
@@ -651,6 +683,7 @@ function! s:Render(bufnr) abort
   endif
 
   let l:st.names = l:names
+  call vimexplorer#Preview()
 endfunction
 
 function! s:ReadDir(dir, show_hidden) abort
@@ -815,6 +848,7 @@ function! vimexplorer#Help() abort
   echo 'gd      Toggle detail mode (size + perms)'
   echo 'R       Refresh listing'
   echo 'gcp     Copy absolute path to clipboard'
+  echo '        Image preview: move cursor onto a .png file (Neovim 0.13+)'
   echo ':w      Apply pending renames / deletions / creations / moves / copies'
   echo '?       Show this help'
   echo ''

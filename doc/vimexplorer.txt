@@ -35,6 +35,12 @@ Open for Vim's current working directory: >
 Recommended mapping in your |vimrc|: >
     nnoremap <silent> - :VimExplorer<CR>
 
+IMAGE PREVIEW (NEOVIM 0.13+)~
+In Neovim 0.13 or newer, moving the cursor onto a PNG file opens an image
+preview in a vertical split on the right using |vim.ui.img|. The terminal
+must support the Kitty graphics protocol. Moving off the image closes the
+preview. Neovim's image API currently only supports PNG files.
+
 ==============================================================================
 3. KEY BINDINGS                                            *vimexplorer-keys*
 

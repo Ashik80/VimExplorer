@@ -36,10 +36,15 @@ Recommended mapping in your |vimrc|: >
     nnoremap <silent> - :VimExplorer<CR>
 
 IMAGE PREVIEW (NEOVIM 0.13+)~
-In Neovim 0.13 or newer, moving the cursor onto a PNG file opens an image
-preview in a vertical split on the right using |vim.ui.img|. The terminal
-must support the Kitty graphics protocol. Moving off the image closes the
-preview. Neovim's image API currently only supports PNG files.
+In Neovim 0.13 or newer, moving the cursor onto an image file opens a preview
+in a vertical split on the right using |vim.ui.img|. The terminal must support
+the Kitty graphics protocol. Moving off the image closes the preview.
+
+PNG works without extra tools. Other common formats (jpg, jpeg, webp, gif,
+bmp, tif, tiff, avif, heic, heif, ico) are converted to PNG in memory with
+ImageMagick (`magick` or `convert`), which must be installed in |PATH|. If
+ImageMagick is missing, non-PNG files are skipped but PNG preview still works.
+Only the first frame of animated GIFs is shown.
 
 ==============================================================================
 3. KEY BINDINGS                                            *vimexplorer-keys*
@@ -139,6 +144,11 @@ All variables can be set in your |vimrc| before the plugin loads.
 
     Hidden files and detail mode can be toggled on the fly with |gh| and
     |gd| respectively.
+
+*g:vimexplorer_image_preview*           (default: 1)
+    Preview PNG images in a right split on Neovim 0.13+. Set to 0 to
+    disable. >
+        let g:vimexplorer_image_preview = 0
 
 *g:vimexplorer_win_height*              (default: 20)
     Reserved for future split-window mode. Not yet used.

@@ -24,6 +24,10 @@ if !exists('g:vimexplorer_show_header')
   let g:vimexplorer_show_header = 1
 endif
 
+if !exists('g:vimexplorer_image_preview')
+  let g:vimexplorer_image_preview = 1
+endif
+
 " Commands
 " :VimExplorer [dir]   open explorer for [dir]
 command! -nargs=? -complete=dir VimExplorer call vimexplorer#Open(<q-args>)

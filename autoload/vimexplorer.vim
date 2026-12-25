@@ -250,6 +250,10 @@ function! vimexplorer#Preview() abort
   if !has('nvim-0.13')
     return
   endif
+  if !g:vimexplorer_image_preview
+    call vimexplorer#PreviewClose()
+    return
+  endif
   let l:bufnr = bufnr('%')
   if !has_key(s:state, l:bufnr)
     return

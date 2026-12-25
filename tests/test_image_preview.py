@@ -1,5 +1,6 @@
 """Run with: python3 -m unittest discover -s tests -v."""
 import json
+import os
 import shutil
 import struct
 import subprocess
@@ -124,6 +125,130 @@ LUA
         closed = data['snapshots']['closed']
         self.assertEqual(len(closed['wins']), 1)
         self.assertEqual(closed['calls'][-1], {'del': 7})
+
+    def test_preview_disabled_by_option(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            directory = tmp / 'files'
+            directory.mkdir()
+            write_png(directory / 'a.png', 200, 100)
+            script = tmp / 'test.vim'
+            script.write_text(f'''lua << LUA
+vim.opt.rtp:prepend({json.dumps(str(ROOT))})
+vim.ui.img._supported = function() return true end
+vim.ui.img.set = function() vim.g.preview_set = true return 7 end
+vim.g.vimexplorer_detail = 0
+vim.g.vimexplorer_show_header = 0
+vim.g.vimexplorer_image_preview = 0
+vim.cmd('runtime plugin/vimexplorer.vim')
+vim.cmd('VimExplorer ' .. vim.fn.fnameescape(vim.env.TEST_DIR))
+vim.api.nvim_win_set_cursor(0, {{ 1, 0 }})
+vim.cmd('doautocmd CursorMoved')
+vim.fn.writefile({{ vim.json.encode({{
+  wins = #vim.api.nvim_list_wins(), set = vim.g.preview_set == true }}) }},
+  vim.env.RESULT)
+vim.cmd('qa!')
+LUA
+''')
+            result_path = tmp / 'result.json'
+            import os
+            env = dict(os.environ, TEST_DIR=str(directory), RESULT=str(result_path))
+            result = subprocess.run(
+                [NVIM, '--headless', '-u', 'NONE', '-i', 'NONE', '-n', '-es', '-S', str(script)],
+                env=env, capture_output=True, timeout=15)
+            self.assertEqual(result.returncode, 0, result.stderr.decode())
+            data = json.loads(result_path.read_text())
+        self.assertEqual(data, {'wins': 1, 'set': False})
+
+    def test_non_png_uses_imagemagick(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            directory = tmp / 'files'
+            directory.mkdir()
+            original = b'not really a jpeg'
+            jpg = directory / 'photo.jpg'
+            jpg.write_bytes(original)
+            fixture = tmp / 'fixture.png'
+            write_png(fixture, 200, 100)
+            log = tmp / 'args.log'
+            bindir = tmp / 'bin'
+            bindir.mkdir()
+            magick = bindir / 'magick'
+            magick.write_text('#!/bin/sh\nprintf "%s\\n" "$@" > "$LOG"\ncat "$FIXTURE"\n')
+            magick.chmod(0o755)
+            script = tmp / 'test.vim'
+            script.write_text(f'''lua << LUA
+vim.opt.rtp:prepend({json.dumps(str(ROOT))})
+local calls = {{}}
+vim.ui.img._supported = function() return true end
+vim.ui.img.set = function(data, opts)
+  calls[#calls + 1] = {{ data_len = #data, opts = opts }}
+  return 7
+end
+vim.ui.img.del = function() end
+vim.g.vimexplorer_detail = 0
+vim.g.vimexplorer_show_header = 0
+vim.cmd('runtime plugin/vimexplorer.vim')
+vim.cmd('VimExplorer ' .. vim.fn.fnameescape(vim.env.TEST_DIR))
+vim.api.nvim_win_set_cursor(0, {{ 1, 0 }})
+vim.cmd('doautocmd CursorMoved')
+vim.fn.writefile({{ vim.json.encode({{
+  wins = #vim.api.nvim_list_wins(), calls = calls }}) }}, vim.env.RESULT)
+vim.cmd('qa!')
+LUA
+''')
+            result_path = tmp / 'result.json'
+            env = dict(os.environ, TEST_DIR=str(directory), RESULT=str(result_path),
+                       LOG=str(log), FIXTURE=str(fixture),
+                       PATH=str(bindir) + os.pathsep + os.environ.get('PATH', ''))
+            result = subprocess.run(
+                [NVIM, '--headless', '-u', 'NONE', '-i', 'NONE', '-n', '-es', '-S', str(script)],
+                env=env, capture_output=True, timeout=15)
+            self.assertEqual(result.returncode, 0, result.stderr.decode())
+            data = json.loads(result_path.read_text())
+            args = log.read_text().splitlines()
+            self.assertEqual(jpg.read_bytes(), original)
+        self.assertEqual(data['wins'], 2)
+        self.assertEqual(len(data['calls']), 1)
+        self.assertEqual(data['calls'][0]['opts']['width'], 40)
+        self.assertIn(str(jpg), args)
+        self.assertIn('-thumbnail', args)
+        self.assertIn('png:-', args)
+
+    def test_non_png_skipped_without_imagemagick(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            directory = tmp / 'files'
+            directory.mkdir()
+            (directory / 'photo.jpg').write_bytes(b'x')
+            empty_bin = tmp / 'bin'
+            empty_bin.mkdir()
+            script = tmp / 'test.vim'
+            script.write_text(f'''lua << LUA
+vim.opt.rtp:prepend({json.dumps(str(ROOT))})
+vim.ui.img._supported = function() return true end
+vim.ui.img.set = function() vim.g.preview_set = true return 7 end
+vim.g.vimexplorer_detail = 0
+vim.g.vimexplorer_show_header = 0
+vim.cmd('runtime plugin/vimexplorer.vim')
+vim.cmd('VimExplorer ' .. vim.fn.fnameescape(vim.env.TEST_DIR))
+vim.api.nvim_win_set_cursor(0, {{ 1, 0 }})
+vim.cmd('doautocmd CursorMoved')
+vim.fn.writefile({{ vim.json.encode({{
+  wins = #vim.api.nvim_list_wins(), set = vim.g.preview_set == true }}) }},
+  vim.env.RESULT)
+vim.cmd('qa!')
+LUA
+''')
+            result_path = tmp / 'result.json'
+            env = dict(os.environ, TEST_DIR=str(directory), RESULT=str(result_path),
+                       PATH=str(empty_bin))
+            result = subprocess.run(
+                [NVIM, '--headless', '-u', 'NONE', '-i', 'NONE', '-n', '-es', '-S', str(script)],
+                env=env, capture_output=True, timeout=15)
+            self.assertEqual(result.returncode, 0, result.stderr.decode())
+            data = json.loads(result_path.read_text())
+        self.assertEqual(data, {'wins': 1, 'set': False})
 
 
 if __name__ == '__main__':

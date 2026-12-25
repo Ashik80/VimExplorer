@@ -97,15 +97,21 @@ in Vim's unnamed register.
 let g:vimexplorer_show_hidden = 0   " show dotfiles by default (default: 0)
 let g:vimexplorer_detail      = 1   " show perms + size prefix (default: 1)
 let g:vimexplorer_show_header = 1   " show path/hint header lines (default: 1)
+let g:vimexplorer_image_preview = 1 " preview images in a right split (default: 1, Neovim 0.13+)
 ```
 
 ## Image Preview (Neovim 0.13+)
 
-In Neovim 0.13 or newer, moving the cursor onto a PNG file opens an image
-preview in a vertical split on the right. The image is drawn with
-`vim.ui.img` (Kitty graphics protocol), so the terminal must support it.
-Moving off the image closes the preview. Neovim's image API currently only
-supports PNG files.
+In Neovim 0.13 or newer, moving the cursor onto an image file opens a preview
+in a vertical split on the right. The image is drawn with `vim.ui.img` (Kitty
+graphics protocol), so the terminal must support it. Moving off the image
+closes the preview.
+
+PNG works out of the box. For other common formats (jpg, jpeg, webp, gif, bmp,
+tif, tiff, avif, heic, heif, ico), VimExplorer converts the image to PNG in
+memory using ImageMagick (`magick` or `convert`), which must be installed and
+available in `PATH`. Without ImageMagick, non-PNG files are skipped (PNG
+preview still works). Only the first frame of animated GIFs is shown.
 
 ## Detail Mode
 
